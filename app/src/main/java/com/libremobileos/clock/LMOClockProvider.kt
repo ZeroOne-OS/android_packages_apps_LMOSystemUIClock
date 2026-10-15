@@ -137,21 +137,20 @@ class LMOClockProvider : ClockProviderPlugin {
     }
 
     override fun getClockPickerConfig(settings: ClockSettings): ClockPickerConfig {
-        if (LMOClock.fromId(settings.clockId) == null || !this::pluginContext.isInitialized) {
+        val clock = LMOClock.fromId(settings.clockId)
+        if (clock == null || !this::pluginContext.isInitialized) {
             throw IllegalArgumentException("${settings.clockId} is unsupported by $TAG")
         }
 
-        val thumbnail = pluginContext.resources.getDrawable(R.drawable.clock_default_thumbnail, null)
-
-        // TODO: Check where it's used and fix it correctly
-        //       with proper clock names and description.
-        //       right now, plugin is broken when using plugin resources.
+        val resources = pluginContext.resources
         return ClockPickerConfig(
-            settings.clockId.toString(),
-            "Default clock",
-            "Default clock description",
-            // TODO(b/352049256): Update placeholder to actual resource
-            thumbnail,
+            clock.id,
+            resources.getString(clock.nameRes),
+            resources.getString(clock.descriptionRes),
+            ClockThumbnailDrawable(
+                resources.getFont(clock.fontRes),
+                resources.displayMetrics.density,
+            ),
             isReactiveToTone = true,
             axes = emptyList(),
             presetConfig = null,
