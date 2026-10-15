@@ -1,5 +1,5 @@
 //
-// SPDX-FileCopyrightText: 2025 The LibreMobileOS Foundation
+// SPDX-FileCopyrightText: 2025-2026 The LibreMobileOS Foundation
 // SPDX-License-Identifier: Apache-2.0
 //
 
@@ -18,8 +18,9 @@ android_app {
     ],
     static_libs: [
         "SystemUIClocks-CommonLib",
-        "SystemUISharedLib",
+        "androidx.core_core-ktx",
     ],
+    kotlincflags: ["-Xjvm-default=all"],
     certificate: "platform",
     optimize: {
         enabled: false,

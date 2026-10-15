@@ -1,5 +1,5 @@
 /*
- * SPDX-FileCopyrightText: 2024-2025 The LibreMobileOS Foundation
+ * SPDX-FileCopyrightText: 2024-2026 The LibreMobileOS Foundation
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -41,6 +41,7 @@ android {
     }
     kotlinOptions {
         jvmTarget = "21"
+        freeCompilerArgs += "-Xjvm-default=all"
     }
     signingConfigs {
         getByName("debug") {
@@ -61,8 +62,6 @@ dependencies {
 
     // System libs
     compileOnly(files("../system_libs/framework.jar"))
-    compileOnly(files("../system_libs/SystemUISharedLib.jar"))
-    compileOnly(files("../system_libs/SystemUI-statsd.jar"))
     compileOnly(files("../system_libs/SystemUIPluginLib.jar"))
     implementation(files("../system_libs/PlatformAnimationLib.jar"))
     implementation(files("../system_libs/SystemUIClocks-CommonLib.aar"))
