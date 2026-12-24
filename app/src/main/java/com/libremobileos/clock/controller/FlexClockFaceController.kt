@@ -6,14 +6,18 @@
 
 package com.libremobileos.clock.controller
 
+import android.content.Context
 import android.icu.util.TimeZone
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.android.app.animation.Interpolators
+import com.android.compose.animation.scene.MovableElementContentScope
+import com.android.compose.animation.scene.MovableElementKey
 import com.android.compose.animation.scene.content.state.TransitionState
 import com.android.systemui.customization.clocks.ClockLogger
 import com.android.systemui.customization.clocks.DigitalTimeFormatter
@@ -23,6 +27,7 @@ import com.android.systemui.customization.clocks.R
 import com.android.systemui.customization.clocks.utils.ViewUtils.computeLayoutDiff
 import com.android.systemui.customization.clocks.utils.ViewUtils.translation
 import com.android.systemui.customization.clocks.view.DefaultClockFaceLayout
+import com.android.systemui.customization.clocks.view.DefaultClockFaceLayout.Companion.ClockElement
 import com.android.systemui.customization.clocks.view.DigitalAlignment
 import com.android.systemui.customization.clocks.view.HorizontalAlignment
 import com.android.systemui.customization.clocks.view.VerticalAlignment
@@ -43,7 +48,9 @@ import com.android.systemui.plugins.keyguard.ui.clocks.ClockPositionAnimationArg
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockViewIds
 import com.android.systemui.plugins.keyguard.ui.clocks.ThemeConfig
 import com.android.systemui.plugins.keyguard.ui.clocks.TimeFormatKind
+import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenElementKeys
 import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenElementKeys.Clock
+import com.android.systemui.plugins.keyguard.ui.composable.elements.LockscreenScope
 import com.libremobileos.clock.FlexClockContext
 import com.libremobileos.clock.view.FlexClockViewGroup
 import java.util.Locale
@@ -90,19 +97,50 @@ class FlexClockFaceController(
     init {
         layerController.view.layoutParams =
             FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT).apply { gravity = Gravity.CENTER }
+        view.isFocusable = true
     }
 
     override val layout: ClockFaceLayout =
-        DefaultClockFaceLayout(view).apply {
-            (view as? FlexClockViewGroup)?.let { view ->
-                largeClockModifier = {
-                    Modifier.onGloballyPositioned {
+        object : DefaultClockFaceLayout(view) {
+                override val elements: List<ClockElement> by lazy {
+                    listOf(
+                        when (view.id) {
+                            ClockViewIds.LOCKSCREEN_CLOCK_VIEW_LARGE -> FlexLargeClockElement()
+                            ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL -> SmallClockElement()
+                            else -> throw IllegalStateException("Unexpected view id")
+                        }
+                    )
+                }
+
+                inner class FlexLargeClockElement : ClockElement() {
+                    override val context: Context = view.context
+                    override val key: MovableElementKey
+                        get() = LockscreenElementKeys.Clock.Large
+
+                    @Composable
+                    override fun LockscreenScope<MovableElementContentScope>.LockscreenElement() {
+                        val flexView = view as? FlexClockViewGroup ?: return
+                        invalidate =
+                            clockView(
+                                flexView,
+                                contentScope
+                                    .flexGlyphAnimation(flexView)
+                                    .burnInAware(isClock = true)
+                                    .nonAuthUI(),
+                            )
+                    }
+                }
+
+                private fun MovableElementContentScope.flexGlyphAnimation(
+                    flexView: FlexClockViewGroup
+                ): Modifier {
+                    return Modifier.onGloballyPositioned {
                         when (val state = layoutState.transitionState) {
                             is TransitionState.Transition -> {
                                 val start = Clock.Large.targetOffset(state.fromContent)
                                 val end = Clock.Large.targetOffset(state.toContent)
                                 if (start != null && end != null) {
-                                    view.offsetGlyphsForStepClockAnimation(
+                                    flexView.offsetGlyphsForStepClockAnimation(
                                         startX = start.x,
                                         endX = end.x,
                                         progress = state.progress,
@@ -118,15 +156,16 @@ class FlexClockFaceController(
                                     }
                                 }
                             }
-                            else -> view.resetGlyphsOffsets()
+                            else -> flexView.resetGlyphsOffsets()
                         }
                     }
                 }
             }
-            view.id =
-                if (isLargeClock) ClockViewIds.LOCKSCREEN_CLOCK_VIEW_LARGE
-                else ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL
-        }
+            .apply {
+                view.id =
+                    if (isLargeClock) ClockViewIds.LOCKSCREEN_CLOCK_VIEW_LARGE
+                    else ClockViewIds.LOCKSCREEN_CLOCK_VIEW_SMALL
+            }
 
     override val events = FlexClockFaceEvents()
 

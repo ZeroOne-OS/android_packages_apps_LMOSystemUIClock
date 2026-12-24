@@ -14,13 +14,16 @@ import com.android.systemui.customization.clocks.ClockLogger
 import com.android.systemui.customization.clocks.TimeKeeperImpl
 import com.android.systemui.customization.clocks.TypefaceCache
 import com.android.systemui.plugins.annotations.Requires
+import com.android.systemui.plugins.keyguard.ui.clocks.ClockAssets
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockController
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockMessageBuffers
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockMetadata
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockPickerConfig
+import com.android.systemui.plugins.keyguard.ui.clocks.ClockProviderEventListener
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockProviderPlugin
 import com.android.systemui.plugins.keyguard.ui.clocks.ClockSettings
 import com.libremobileos.clock.controller.FlexClockController
+import java.util.concurrent.Executor
 
 private val TAG = LMOClockProvider::class.simpleName
 
@@ -94,18 +97,28 @@ class LMOClockProvider : ClockProviderPlugin {
     private var messageBuffers: ClockMessageBuffers? = null
 
     private lateinit var pluginContext: Context
+    private lateinit var bgExecutor: Executor
 
     override fun onCreate(sysuiCtx: Context, pluginCtx: Context) {
         pluginContext = pluginCtx
     }
 
-    override fun initialize(buffers: ClockMessageBuffers?) {
+    override fun initialize(
+        bgExecutor: Executor,
+        buffers: ClockMessageBuffers?,
+        eventListener: ClockProviderEventListener,
+    ) {
+        this.bgExecutor = bgExecutor
         messageBuffers = buffers
     }
 
     override fun getClocks(): List<ClockMetadata> = LMOClock.entries.map { ClockMetadata(it.id) }
 
-    override fun createClock(ctx: Context, settings: ClockSettings): ClockController {
+    override fun createClock(
+        ctx: Context,
+        settings: ClockSettings,
+        assets: ClockAssets?,
+    ): ClockController {
         val clock =
             LMOClock.fromId(settings.clockId)
                 ?: throw IllegalArgumentException("${settings.clockId} is unsupported by $TAG")
@@ -129,6 +142,8 @@ class LMOClockProvider : ClockProviderPlugin {
                     // Our fonts have no axes to animate on a fidget tap, so no haptics for it
                     vibrator = null,
                     timeKeeper = TimeKeeperImpl(),
+                    mainExecutor = pluginContext.mainExecutor,
+                    bgExecutor = bgExecutor,
                     isAnimationEnabled = true,
                 ),
             ),
